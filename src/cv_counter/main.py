@@ -8,14 +8,17 @@ import supervision as sv
 
 def main() -> None:
 
-    if sys.argv[1] is None:
+    if len(sys.argv) < 2:
         raise SystemExit(1)
 
-    # 1. Create a blank dark 640x480 image (Height, Width, BGR)
+    if not Path(sys.argv[1]).is_file():
+        raise FileNotFoundError
+
+    # 1. Read the image passed from the cli
     image = cv2.imread(Path(sys.argv[1]))
 
     if image is None:
-        raise FileNotFoundError("Image file does not exist")
+        raise ValueError(f"Failed to decode image: {sys.argv[1]}")
 
     image = np.asarray(image, np.uint8)
 
@@ -27,7 +30,7 @@ def main() -> None:
 
     # 3. Draw the boxes onto the image and save it
     annotated = sv.BoxAnnotator().annotate(scene=image.copy(), detections=detections)
-    sv.LabelAnnotator().annotate(
+    annotated = sv.LabelAnnotator().annotate(
         scene=annotated, detections=detections, labels=["object_1", "object_2"]
     )
     cv2.imwrite("output.png", annotated)

@@ -6,6 +6,7 @@ dist/
 wheels/
 *.egg-info
 drill.py
+output.png
 
 # Virtual environments
 .venv
