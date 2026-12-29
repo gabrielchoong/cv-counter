@@ -1,12 +1,14 @@
 import sys
+from collections import Counter
 from pathlib import Path
 
 import cv2
 import numpy as np
 import supervision as sv
+from ultralytics import YOLO
 
 
-def main() -> None:
+def main(confidence_threshold: float = 0.70) -> None:
 
     if len(sys.argv) < 2:
         raise SystemExit(1)
@@ -22,16 +24,45 @@ def main() -> None:
 
     image = np.asarray(image, np.uint8)
 
-    # 2. Define two fake bounding boxes: [x1, y1, x2, y2]
-    detections = sv.Detections(
-        xyxy=np.array([[50, 60, 250, 260], [320, 140, 540, 380]]),
-        class_id=np.array([0, 1]),
-    )
+    # 2. Run the model on the given image
+    model = YOLO("yolov8n.pt")
+    result = model(image, verbose=False)[0]
+    detections = sv.Detections.from_ultralytics(result)
+
+    if detections.confidence is None:
+        print("Detection results corrupted.")
+        return
+
+    detections = detections[detections.confidence >= confidence_threshold]
+
+    if len(detections) == 0:
+        print("No objects detected, no output produced.")
+        return
+
+    labels = [
+        f"{class_name} {confidence:.2f}"
+        for class_name, confidence in zip(
+            detections["class_name"],
+            detections.confidence,
+        )
+    ]
+
+    detections_count = Counter(detections["class_name"].tolist())
+
+    print("Summary")
+    print("=======")
+    for name, count in detections_count.items():
+        print(f"{name}: {count}")
 
     # 3. Draw the boxes onto the image and save it
-    annotated = sv.BoxAnnotator().annotate(scene=image.copy(), detections=detections)
+    annotated = sv.BoxAnnotator().annotate(
+        scene=image.copy(),
+        detections=detections,
+    )
     annotated = sv.LabelAnnotator().annotate(
-        scene=annotated, detections=detections, labels=["object_1", "object_2"]
+        scene=annotated,
+        detections=detections,
+        labels=labels,
     )
     cv2.imwrite("output.png", annotated)
 
