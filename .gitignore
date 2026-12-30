@@ -8,6 +8,8 @@ wheels/
 drill.py
 output.png
 *.jpg
+output.mp4
+*.webm
 
 # Virtual environments
 .venv
